@@ -1,0 +1,133 @@
+/*
+ * HomeOS design tokens.
+ *
+ * Every colour, radius and duration in the product resolves to something in this
+ * file. Components never hard-code a hex value — if a shade is missing, it gets
+ * added here first.
+ *
+ * Structure:
+ *   --brand-*     Raw palette. Never referenced directly by a component.
+ *   --color-*     Semantic aliases Tailwind turns into utilities (bg-surface, text-ink…).
+ *                 These are what components use, and they flip under `.dark`.
+ *
+ * Spacing is Tailwind's default 4px scale used on an 8px rhythm: prefer even
+ * steps (2, 4, 6, 8, 12, 16, 24, 32) so vertical rhythm stays on the grid.
+ */
+
+@theme {
+  /* ── Raw palette ─────────────────────────────────────────────────────── */
+  --brand-ink-950: #08080a;
+  --brand-ink-900: #0b0b0c;
+  --brand-ink-800: #1a1a1c;
+  --brand-ink-700: #232326;
+  --brand-ink-600: #35353a;
+
+  --brand-stone-50: #fafafa;
+  --brand-stone-100: #f2f2f1;
+  --brand-stone-200: #e8e8e6;
+  --brand-stone-300: #d6d6d3;
+  --brand-stone-400: #a8a8a4;
+  --brand-stone-500: #74746f;
+
+  /* Pulled from the reference decks: the green pill and the lilac card. */
+  --brand-green-400: #56cf78;
+  --brand-green-500: #3fbe62;
+  --brand-green-600: #2f9f4e;
+
+  --brand-lilac-300: #d8bde5;
+  --brand-lilac-400: #c6a0d8;
+  --brand-lilac-500: #b284c9;
+
+  --brand-white: #ffffff;
+
+  /* ── Semantic aliases (light) ────────────────────────────────────────── */
+  --color-surface: var(--brand-white);
+  --color-surface-raised: var(--brand-white);
+  --color-surface-sunken: var(--brand-stone-100);
+  --color-surface-inverse: var(--brand-ink-800);
+
+  --color-ink: var(--brand-ink-900);
+  --color-ink-muted: var(--brand-stone-500);
+  --color-ink-subtle: var(--brand-stone-400);
+  --color-ink-inverse: var(--brand-white);
+
+  --color-border: var(--brand-stone-200);
+  --color-border-strong: var(--brand-stone-300);
+
+  --color-accent: var(--brand-green-500);
+  --color-accent-hover: var(--brand-green-600);
+  --color-accent-foreground: var(--brand-white);
+
+  --color-lilac: var(--brand-lilac-400);
+  --color-lilac-soft: var(--brand-lilac-300);
+  /* The lilac card keeps dark text in both themes — it is a fixed-tone surface. */
+  --color-lilac-foreground: var(--brand-ink-900);
+
+  --color-focus: var(--brand-ink-900);
+
+  /* ── Radii ───────────────────────────────────────────────────────────── */
+  --radius-card: 1.5rem; /* 24px — the reference decks' card corner */
+  --radius-card-lg: 2rem; /* 32px — hero + section shells */
+  --radius-pill: 9999px;
+
+  /* ── Type ────────────────────────────────────────────────────────────── */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    sans-serif;
+
+  /* Display sizes carry their own tight tracking — at 96px, Inter's default
+     letter-spacing reads as loose. */
+  --text-display-sm: 2.5rem;
+  --text-display-sm--line-height: 1.05;
+  --text-display-sm--letter-spacing: -0.03em;
+  --text-display-sm--font-weight: 700;
+
+  --text-display-md: 4rem;
+  --text-display-md--line-height: 0.98;
+  --text-display-md--letter-spacing: -0.04em;
+  --text-display-md--font-weight: 700;
+
+  --text-display-lg: 5.5rem;
+  --text-display-lg--line-height: 0.94;
+  --text-display-lg--letter-spacing: -0.045em;
+  --text-display-lg--font-weight: 700;
+
+  --text-eyebrow: 0.75rem;
+  --text-eyebrow--line-height: 1.2;
+  --text-eyebrow--letter-spacing: 0.18em;
+  --text-eyebrow--font-weight: 500;
+
+  /* ── Motion ──────────────────────────────────────────────────────────── */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 160ms;
+  --duration-base: 280ms;
+  --duration-slow: 640ms;
+
+  /* ── Elevation ───────────────────────────────────────────────────────── */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.05), 0 24px 48px -20px rgb(0 0 0 / 0.22);
+}
+
+/* Class-based, not media-based: the toggle must be able to override the OS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  --color-surface: var(--brand-ink-900);
+  --color-surface-raised: var(--brand-ink-800);
+  --color-surface-sunken: var(--brand-ink-950);
+  --color-surface-inverse: var(--brand-white);
+
+  --color-ink: var(--brand-stone-50);
+  --color-ink-muted: var(--brand-stone-400);
+  --color-ink-subtle: var(--brand-stone-500);
+  --color-ink-inverse: var(--brand-ink-900);
+
+  --color-border: var(--brand-ink-700);
+  --color-border-strong: var(--brand-ink-600);
+
+  --color-accent: var(--brand-green-400);
+  --color-accent-hover: var(--brand-green-500);
+  --color-accent-foreground: var(--brand-ink-950);
+
+  --color-focus: var(--brand-stone-50);
+}

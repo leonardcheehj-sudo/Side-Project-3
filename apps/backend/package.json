@@ -1,0 +1,39 @@
+{
+  "name": "@homeos/backend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "clean": "rimraf dist .turbo node_modules"
+  },
+  "dependencies": {
+    "@homeos/db": "workspace:*",
+    "@homeos/shared": "workspace:*",
+    "@homeos/types": "workspace:*",
+    "@nestjs/common": "11.0.11",
+    "@nestjs/core": "11.0.11",
+    "@nestjs/platform-express": "11.0.11",
+    "@nestjs/swagger": "8.1.0",
+    "@nestjs/throttler": "6.4.0",
+    "dotenv": "16.4.7",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "11.0.2",
+    "@nestjs/schematics": "11.0.0",
+    "@nestjs/testing": "11.0.11",
+    "@types/express": "5.0.0",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "rimraf": "6.0.1",
+    "typescript": "catalog:",
+    "vitest": "3.2.4"
+  }
+}

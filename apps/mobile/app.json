@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "HomeOS",
+    "slug": "homeos",
+    "version": "0.1.0",
+    "scheme": "homeos",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "plugins": ["expo-router"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.homeos.app"
+    },
+    "android": {
+      "package": "dev.homeos.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0B0C"
+      }
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

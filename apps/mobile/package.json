@@ -1,0 +1,33 @@
+{
+  "name": "@homeos/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "dev": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "build": "echo \"No CI build step - mobile ships via EAS. Run 'eas build' instead.\"",
+    "lint": "eslint app",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rimraf .expo .turbo node_modules"
+  },
+  "dependencies": {
+    "@homeos/shared": "workspace:*",
+    "@homeos/types": "workspace:*",
+    "expo": "~53.0.27",
+    "expo-router": "~5.1.11",
+    "expo-status-bar": "~2.2.3",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-native": "0.79.7",
+    "react-native-safe-area-context": "~5.8.0",
+    "react-native-screens": "~4.25.2"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "eslint": "catalog:",
+    "rimraf": "6.0.1",
+    "typescript": "catalog:"
+  }
+}

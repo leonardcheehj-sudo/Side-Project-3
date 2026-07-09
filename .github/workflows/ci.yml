@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  # A new push to a PR cancels the run already in flight for it.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Every provider stays local in CI: no secrets, no network, no flakes.
+  HOMEOS_AUTH_PROVIDER: local
+  HOMEOS_STORAGE_PROVIDER: local
+  HOMEOS_PAYMENTS_PROVIDER: local
+  HOMEOS_AI_PROVIDER: local
+  HOMEOS_PUSH_PROVIDER: local
+  DATABASE_URL: postgresql://homeos:homeos@localhost:5432/homeos?schema=public
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: homeos
+          POSTGRES_PASSWORD: homeos
+          POSTGRES_DB: homeos
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U homeos -d homeos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm db:generate
+
+      - name: Apply migrations
+        run: pnpm --filter @homeos/db migrate:deploy
+
+      # Turbo caches on content, so an unchanged package is skipped entirely.
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Check formatting
+        run: pnpm format:check

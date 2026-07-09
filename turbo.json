@@ -1,0 +1,48 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "stream",
+  "globalDependencies": [".env", "tsconfig.base.json"],
+  "globalEnv": [
+    "NODE_ENV",
+    "DATABASE_URL",
+    "HOMEOS_AUTH_PROVIDER",
+    "HOMEOS_STORAGE_PROVIDER",
+    "HOMEOS_PAYMENTS_PROVIDER",
+    "HOMEOS_AI_PROVIDER",
+    "HOMEOS_PUSH_PROVIDER"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+    "generate": {
+      "cache": false
+    },
+    "clean": {
+      "cache": false
+    },
+
+    // The mobile app has no CI build artifact — it ships through EAS, not Turbo.
+    // Declaring that explicitly stops Turbo warning about missing outputs.
+    "@homeos/mobile#build": {
+      "cache": false,
+      "outputs": []
+    }
+  }
+}

@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+@import '@homeos/ui/tokens.css';
+
+/* Tailwind v4 scans the importing project by default; the design system lives in
+   a sibling workspace, so its class names have to be pointed at explicitly. */
+@source '../../../../packages/ui/src';
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    /* The sticky nav is 72px; anchored sections should not hide behind it. */
+    scroll-padding-top: 6rem;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Honour the OS setting over our own smooth-scroll and any CSS transition. */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* Colour changes on theme toggle; nothing else should animate on load. */
+    transition:
+      background-color var(--duration-base) var(--ease-out-expo),
+      color var(--duration-base) var(--ease-out-expo);
+  }
+
+  /* Inter's default figures are proportional; tabular figures stop stat cards
+     from jittering as numbers count up. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+}
+
+@layer utilities {
+  /* Fades the tail of a horizontally scrolling row so it reads as "more →". */
+  .fade-edge-r {
+    mask-image: linear-gradient(to right, black 85%, transparent 100%);
+  }
+}

@@ -1,0 +1,20 @@
+{
+  /**
+   * Emit config, separate from the typecheck config on purpose.
+   *
+   * `tsc -p tsconfig.json --noEmit` and `tsc -p tsconfig.json` share one
+   * `.tsbuildinfo` under `incremental`. Whichever runs first wins: after a
+   * typecheck, the build sees an up-to-date fingerprint, emits nothing, and
+   * exits 0 — a green build with no `dist/`. Distinct projects, distinct
+   * fingerprints.
+   */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts"]
+}

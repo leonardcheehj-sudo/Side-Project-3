@@ -1,0 +1,765 @@
+// HomeOS — data model
+//
+// Conventions
+//   • Every family-scoped table carries `familyId` and indexes it first. Tenant
+//     isolation is then a covered index lookup, and a missing WHERE clause fails
+//     loudly in review rather than silently leaking another household's data.
+//   • Money is `Int` minor units + a currency column. No Float, ever.
+//   • Deletes are soft where history matters (`archivedAt`, `removedAt`) and hard
+//     where it does not (invites, device tokens).
+//   • `ChoreInstance` snapshots `title` and `points` from its `Chore` so editing a
+//     chore never rewrites what a child already earned.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum FamilyRole {
+  PARENT
+  GRANDPARENT
+  CHILD
+  GUEST
+}
+
+enum ChoreStatus {
+  PENDING
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  REJECTED
+  SKIPPED
+  EXPIRED
+}
+
+enum RecurrenceFrequency {
+  ONCE
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum AssignmentStrategy {
+  SINGLE
+  MULTIPLE
+  EVERYONE
+  ROTATING
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum BillCategory {
+  ELECTRICITY
+  GAS
+  WATER
+  INTERNET
+  PHONE
+  MORTGAGE
+  RENT
+  INSURANCE
+  SUBSCRIPTION
+  TUITION
+  SCHOOL_FEE
+  MEDICAL
+  VEHICLE
+  OTHER
+}
+
+enum BillStatus {
+  UPCOMING
+  DUE
+  OVERDUE
+  PAID
+  CANCELLED
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum NotificationChannel {
+  PUSH
+  EMAIL
+  IN_APP
+}
+
+enum NotificationKind {
+  CHORE_ASSIGNED
+  CHORE_DUE_SOON
+  CHORE_OVERDUE
+  CHORE_SUBMITTED
+  CHORE_APPROVED
+  BILL_DUE_SOON
+  BILL_OVERDUE
+  EVENT_REMINDER
+  ANNOUNCEMENT
+  ACHIEVEMENT_UNLOCKED
+  MORNING_DIGEST
+  EVENING_DIGEST
+}
+
+enum AchievementTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum Plan {
+  FREE
+  PRO
+  FAMILY_PLUS
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELLED
+  INCOMPLETE
+}
+
+enum SuggestionKind {
+  RECURRING_CHORE
+  SHOPPING_LIST
+  CALENDAR_EVENT
+  BILL_REMINDER
+  MAINTENANCE
+}
+
+enum ActivityVerb {
+  CREATED
+  UPDATED
+  DELETED
+  COMPLETED
+  APPROVED
+  REJECTED
+  JOINED
+  LEFT
+  PAID
+  INVITED
+}
+
+enum DevicePlatform {
+  ios
+  android
+  web
+}
+
+// ─── Identity & tenancy ───────────────────────────────────────────────────────
+
+model User {
+  id        String  @id @default(cuid())
+  /// Stable subject from the auth provider (Clerk `user_...`, or a local dev id).
+  externalId String @unique
+  email     String  @unique
+  displayName String
+  avatarUrl String?
+  timeZone  String  @default("UTC")
+  locale    String  @default("en-US")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  sentInvites Invite[]     @relation("InviteAuthor")
+
+  @@map("users")
+}
+
+model Family {
+  id       String @id @default(cuid())
+  name     String
+  /// Human-friendly code shown on the invite screen.
+  joinCode String @unique
+  timeZone String @default("UTC")
+  currency String @default("USD") @db.Char(3)
+  plan     Plan   @default(FREE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships       Membership[]
+  invites           Invite[]
+  chores            Chore[]
+  choreInstances    ChoreInstance[]
+  tasks             Task[]
+  events            CalendarEvent[]
+  bills             Bill[]
+  billPayments      BillPayment[]
+  groceryLists      GroceryList[]
+  announcements     Announcement[]
+  emergencyContacts EmergencyContact[]
+  xpEntries         XpEntry[]
+  notifications     Notification[]
+  activity          ActivityEntry[]
+  suggestions       AiSuggestion[]
+  subscription      Subscription?
+
+  @@map("families")
+}
+
+model Membership {
+  id       String     @id @default(cuid())
+  familyId String
+  userId   String
+  role     FamilyRole @default(CHILD)
+  nickname String?
+
+  /// Cached fold over `XpEntry`. Recomputable; never the source of truth.
+  xp                Int @default(0)
+  level             Int @default(1)
+  currentStreakDays Int @default(0)
+  longestStreakDays Int @default(0)
+  /// Last family-local date this member completed anything. Drives streak math.
+  lastActiveOn      DateTime? @db.Date
+
+  joinedAt  DateTime  @default(now())
+  removedAt DateTime?
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  authoredChores        Chore[]         @relation("ChoreAuthor")
+  assignedChoreInstances ChoreInstance[] @relation("ChoreInstanceAssignee")
+  reviewedChoreInstances ChoreInstance[] @relation("ChoreReviewer")
+  tasks                 Task[]
+  authoredEvents        CalendarEvent[] @relation("EventAuthor")
+  eventAttendances      EventAttendee[]
+  choreAssignments      ChoreAssignee[]
+  ownedBills            Bill[]          @relation("BillOwner")
+  billPayments          BillPayment[]
+  requestedGroceryItems GroceryItem[]   @relation("GroceryRequester")
+  checkedGroceryItems   GroceryItem[]   @relation("GroceryChecker")
+  announcements         Announcement[]
+  xpEntries             XpEntry[]
+  unlockedAchievements  UnlockedAchievement[]
+  notifications         Notification[]
+  notificationPrefs     NotificationPreferences?
+  deviceTokens          DeviceToken[]
+  activity              ActivityEntry[] @relation("ActivityActor")
+
+  /// One membership per person per family, even after they leave and rejoin.
+  @@unique([familyId, userId])
+  @@index([familyId, role])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Invite {
+  id       String       @id @default(cuid())
+  familyId String
+  /// Null for open link/QR invites.
+  email    String?
+  role     FamilyRole   @default(CHILD)
+  /// SHA-256 of the token handed to the invitee. The plaintext is never stored.
+  tokenHash String      @unique
+  status   InviteStatus @default(PENDING)
+  invitedByUserId String
+
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  family    Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  invitedBy User   @relation("InviteAuthor", fields: [invitedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([familyId, status])
+  @@map("invites")
+}
+
+// ─── Recurrence (embedded value object) ───────────────────────────────────────
+
+/// Shared by Chore, Bill and CalendarEvent. Modelled as its own table rather than
+/// a JSON blob so the scheduler can index on `frequency` and `until`.
+model RecurrenceRule {
+  id          String              @id @default(cuid())
+  frequency   RecurrenceFrequency
+  /// 0 = Sunday … 6 = Saturday. Only read when frequency = WEEKLY.
+  daysOfWeek  Int[]               @default([])
+  /// 1–31, clamped to the month's final day. Only when frequency = MONTHLY.
+  dayOfMonth  Int?
+  /// Only when frequency = CUSTOM.
+  intervalDays Int?
+  /// `HH:mm`, family-local.
+  timeOfDay   String              @default("09:00")
+  until       DateTime?
+
+  chore Chore?
+  bill  Bill?
+  event CalendarEvent?
+
+  @@map("recurrence_rules")
+}
+
+// ─── Chores & tasks ───────────────────────────────────────────────────────────
+
+model Chore {
+  id       String @id @default(cuid())
+  familyId String
+
+  title            String
+  description      String?
+  area             String?
+  priority         TaskPriority       @default(NORMAL)
+  points           Int                @default(10)
+  estimatedMinutes Int?
+  strategy         AssignmentStrategy @default(SINGLE)
+  requiresApproval Boolean            @default(true)
+
+  recurrenceId String @unique
+  createdByMembershipId String
+
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  family     Family         @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  recurrence RecurrenceRule @relation(fields: [recurrenceId], references: [id], onDelete: Cascade)
+  createdBy  Membership     @relation("ChoreAuthor", fields: [createdByMembershipId], references: [id])
+
+  assignees ChoreAssignee[]
+  instances ChoreInstance[]
+
+  @@index([familyId, archivedAt])
+  @@map("chores")
+}
+
+/// Explicit join table — a chore's assignee list is an ordered set (the rotation
+/// pool for ROTATING chores), which an implicit m:n relation cannot express.
+model ChoreAssignee {
+  choreId      String
+  membershipId String
+  /// Position in the rotation. Ignored for non-ROTATING strategies.
+  position     Int    @default(0)
+
+  chore      Chore      @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@id([choreId, membershipId])
+  @@index([membershipId])
+  @@map("chore_assignees")
+}
+
+model ChoreInstance {
+  id       String @id @default(cuid())
+  choreId  String
+  familyId String
+
+  /// Snapshotted at materialisation. Editing the parent Chore does not rewrite these.
+  title  String
+  points Int
+
+  assignedToMembershipId String?
+  status                 ChoreStatus @default(PENDING)
+
+  dueAt       DateTime
+  submittedAt DateTime?
+  reviewedAt  DateTime?
+  reviewedByMembershipId String?
+  reviewNote  String?
+  photoUrl    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chore      Chore       @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  family     Family      @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  assignedTo Membership? @relation("ChoreInstanceAssignee", fields: [assignedToMembershipId], references: [id], onDelete: SetNull)
+  reviewedBy Membership? @relation("ChoreReviewer", fields: [reviewedByMembershipId], references: [id], onDelete: SetNull)
+
+  /// The scheduler upserts on this pair, so a replayed run cannot double-create.
+  @@unique([choreId, dueAt])
+  @@index([familyId, status, dueAt])
+  @@index([assignedToMembershipId, status])
+  @@map("chore_instances")
+}
+
+/// A private to-do. Not gamified, not visible to other members.
+model Task {
+  id                String  @id @default(cuid())
+  familyId          String
+  ownerMembershipId String
+
+  title    String
+  notes    String?
+  priority TaskPriority @default(NORMAL)
+
+  dueAt       DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  family Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  owner  Membership @relation(fields: [ownerMembershipId], references: [id], onDelete: Cascade)
+
+  @@index([ownerMembershipId, completedAt])
+  @@map("tasks")
+}
+
+// ─── Calendar ─────────────────────────────────────────────────────────────────
+
+model CalendarEvent {
+  id       String @id @default(cuid())
+  familyId String
+
+  title       String
+  description String?
+  location    String?
+  startsAt    DateTime
+  endsAt      DateTime
+  allDay      Boolean  @default(false)
+  color       String?  @db.Char(7)
+
+  recurrenceId          String? @unique
+  createdByMembershipId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  family     Family          @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  recurrence RecurrenceRule? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+  createdBy  Membership      @relation("EventAuthor", fields: [createdByMembershipId], references: [id])
+  attendees  EventAttendee[]
+
+  /// Range queries ("this week") hit this index.
+  @@index([familyId, startsAt])
+  @@map("calendar_events")
+}
+
+model EventAttendee {
+  eventId      String
+  membershipId String
+
+  event      CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  membership Membership    @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, membershipId])
+  @@index([membershipId])
+  @@map("event_attendees")
+}
+
+// ─── Money ────────────────────────────────────────────────────────────────────
+
+model Bill {
+  id       String @id @default(cuid())
+  familyId String
+
+  name     String
+  category BillCategory
+  /// Minor units. 1250 === $12.50.
+  amountMinor Int
+  currency    String @default("USD") @db.Char(3)
+
+  dueOn  DateTime   @db.Date
+  status BillStatus @default(UPCOMING)
+
+  ownerMembershipId String?
+  vendor            String?
+  notes             String?
+  autoPay           Boolean @default(false)
+  remindDaysBefore  Int     @default(3)
+
+  recurrenceId String? @unique
+
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  family     Family          @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  recurrence RecurrenceRule? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+  owner      Membership?     @relation("BillOwner", fields: [ownerMembershipId], references: [id], onDelete: SetNull)
+  payments   BillPayment[]
+
+  @@index([familyId, status, dueOn])
+  @@map("bills")
+}
+
+model BillPayment {
+  id       String @id @default(cuid())
+  billId   String
+  familyId String
+
+  amountMinor Int
+  currency    String   @default("USD") @db.Char(3)
+  paidOn      DateTime @db.Date
+
+  paidByMembershipId String
+  receiptUrl         String?
+
+  createdAt DateTime @default(now())
+
+  bill   Bill       @relation(fields: [billId], references: [id], onDelete: Cascade)
+  family Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  paidBy Membership @relation(fields: [paidByMembershipId], references: [id])
+
+  @@index([familyId, paidOn])
+  @@index([billId])
+  @@map("bill_payments")
+}
+
+model Subscription {
+  id       String @id @default(cuid())
+  familyId String @unique
+
+  plan   Plan               @default(FREE)
+  status SubscriptionStatus @default(ACTIVE)
+
+  externalCustomerId     String?
+  externalSubscriptionId String? @unique
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+// ─── Household ────────────────────────────────────────────────────────────────
+
+model GroceryList {
+  id       String @id @default(cuid())
+  familyId String
+  name     String @default("Shopping list")
+
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  family Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  items  GroceryItem[]
+
+  @@index([familyId, archivedAt])
+  @@map("grocery_lists")
+}
+
+model GroceryItem {
+  id     String @id @default(cuid())
+  listId String
+
+  name     String
+  quantity Decimal @default(1) @db.Decimal(10, 2)
+  unit     String?
+  category String?
+
+  estimatedCostMinor Int?
+  currency           String? @db.Char(3)
+
+  requestedByMembershipId String
+  checkedAt               DateTime?
+  checkedByMembershipId   String?
+
+  createdAt DateTime @default(now())
+
+  list        GroceryList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  requestedBy Membership  @relation("GroceryRequester", fields: [requestedByMembershipId], references: [id])
+  checkedBy   Membership? @relation("GroceryChecker", fields: [checkedByMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([listId, checkedAt])
+  @@map("grocery_items")
+}
+
+model Announcement {
+  id       String @id @default(cuid())
+  familyId String
+
+  title    String
+  body     String
+  priority TaskPriority @default(NORMAL)
+  pinnedUntil DateTime?
+
+  authorMembershipId String
+  createdAt          DateTime @default(now())
+
+  family Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  author Membership @relation(fields: [authorMembershipId], references: [id], onDelete: Cascade)
+
+  @@index([familyId, createdAt])
+  @@map("announcements")
+}
+
+model EmergencyContact {
+  id       String @id @default(cuid())
+  familyId String
+
+  name         String
+  relationship String?
+  phone        String
+  notes        String?
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("emergency_contacts")
+}
+
+// ─── Gamification ─────────────────────────────────────────────────────────────
+
+/// Append-only ledger. `Membership.xp` is a cached fold over these rows, so a
+/// bug in the cache is repairable by replay rather than by guesswork.
+model XpEntry {
+  id           String @id @default(cuid())
+  familyId     String
+  membershipId String
+
+  /// Negative on claw-back (a parent rejecting an already-approved chore).
+  delta    Int
+  reason   String
+  sourceId String?
+
+  createdAt DateTime @default(now())
+
+  family     Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@index([membershipId, createdAt])
+  @@index([familyId, createdAt])
+  @@map("xp_entries")
+}
+
+/// Seeded catalogue, not user-created.
+model Achievement {
+  key         String          @id
+  name        String
+  description String
+  tier        AchievementTier
+  icon        String
+  xpReward    Int             @default(0)
+
+  unlocks UnlockedAchievement[]
+
+  @@map("achievements")
+}
+
+model UnlockedAchievement {
+  id             String @id @default(cuid())
+  membershipId   String
+  achievementKey String
+
+  unlockedAt DateTime @default(now())
+
+  membership  Membership  @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementKey], references: [key], onDelete: Cascade)
+
+  @@unique([membershipId, achievementKey])
+  @@map("unlocked_achievements")
+}
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+
+model Notification {
+  id       String @id @default(cuid())
+  familyId String
+  recipientMembershipId String
+
+  kind     NotificationKind
+  title    String
+  body     String
+  deepLink String?
+  channels NotificationChannel[]
+
+  readAt      DateTime?
+  deliveredAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  family    Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  recipient Membership @relation(fields: [recipientMembershipId], references: [id], onDelete: Cascade)
+
+  @@index([recipientMembershipId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreferences {
+  membershipId String @id
+
+  morningDigestAt String?            @db.VarChar(5)
+  eveningDigestAt String?            @db.VarChar(5)
+  mutedKinds      NotificationKind[]
+  pushEnabled     Boolean            @default(true)
+  emailEnabled    Boolean            @default(true)
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model DeviceToken {
+  id           String @id @default(cuid())
+  membershipId String
+
+  token    String         @unique
+  platform DevicePlatform
+
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@index([membershipId])
+  @@map("device_tokens")
+}
+
+// ─── Activity & AI ────────────────────────────────────────────────────────────
+
+/// Append-only. Doubles as the family feed and the audit trail. A null actor
+/// means the scheduler or an AI job performed the action.
+model ActivityEntry {
+  id                String @id @default(cuid())
+  familyId          String
+  actorMembershipId String?
+
+  verb        ActivityVerb
+  subjectType String
+  subjectId   String
+  summary     String
+  metadata    Json         @default("{}")
+
+  createdAt DateTime @default(now())
+
+  family Family      @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  actor  Membership? @relation("ActivityActor", fields: [actorMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([familyId, createdAt])
+  @@index([subjectType, subjectId])
+  @@map("activity_entries")
+}
+
+/// The AI proposes; a parent disposes. `payload` is re-validated against the
+/// corresponding Zod input schema on accept — the model's output is never trusted.
+model AiSuggestion {
+  id       String @id @default(cuid())
+  familyId String
+
+  kind       SuggestionKind
+  title      String
+  rationale  String
+  /// Model's self-reported confidence, in [0, 1]. Advisory only.
+  confidence Float
+  payload    Json
+
+  acceptedAt  DateTime?
+  dismissedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId, acceptedAt, dismissedAt])
+  @@map("ai_suggestions")
+}

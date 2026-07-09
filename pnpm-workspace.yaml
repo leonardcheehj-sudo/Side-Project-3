@@ -1,0 +1,60 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Postinstall scripts are opt-in. Allowed where the build step is load-bearing —
+# Prisma generates its client, esbuild and unrs-resolver fetch a platform binary,
+# sharp compiles its image pipeline. Denied where it is not: @nestjs/core's
+# postinstall only prints a donation notice, and @scarf/scarf phones home with
+# install analytics.
+allowBuilds:
+  '@nestjs/core': false
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  esbuild: true
+  prisma: true
+  sharp: true
+  unrs-resolver: true
+
+# Single source of truth for versions shared across workspaces.
+# Referenced from package.json files as "catalog:".
+catalog:
+  # --- Core language / tooling ---
+  typescript: 5.9.3
+  '@types/node': 22.10.5
+  zod: 4.4.3
+
+  # --- React / Next.js ---
+  react: 19.2.7
+  react-dom: 19.2.7
+  '@types/react': 19.0.7
+  '@types/react-dom': 19.0.3
+  next: 15.5.20
+
+  # --- Styling / motion ---
+  tailwindcss: 4.3.2
+  '@tailwindcss/postcss': 4.3.2
+  framer-motion: 12.42.2
+  clsx: 2.1.1
+  tailwind-merge: 3.6.0
+  class-variance-authority: 0.7.1
+  lucide-react: 1.23.0
+
+  # --- Database ---
+  prisma: 6.19.3
+  '@prisma/client': 6.19.3
+
+  # --- Lint / format ---
+  eslint: 9.39.4
+  prettier: 3.4.2
+
+# Exactly one copy of the React type definitions across the whole workspace.
+#
+# Without this, the Expo app's transitive `@types/react` (React Native pins its
+# own) coexists with the web app's, and TypeScript treats the two `ReactNode`
+# declarations as unrelated types. The failure surfaces far from the cause:
+# `'Button' cannot be used as a JSX component`, inside packages/ui.
+overrides:
+  '@types/react': 19.0.7
+  '@types/react-dom': 19.0.3

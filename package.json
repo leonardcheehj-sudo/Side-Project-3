@@ -1,0 +1,39 @@
+{
+  "name": "homeos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HomeOS — the AI-powered operating system for your household.",
+  "packageManager": "pnpm@11.10.0",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=@homeos/web --filter=@homeos/backend --filter=./packages/*",
+    "dev:mobile": "turbo run dev --filter=@homeos/mobile",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,md,css}\"",
+    "db:generate": "pnpm --filter @homeos/db generate",
+    "db:migrate": "pnpm --filter @homeos/db migrate",
+    "db:seed": "pnpm --filter @homeos/db seed",
+    "db:studio": "pnpm --filter @homeos/db studio",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "clean": "turbo run clean && rimraf node_modules"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.4",
+    "@types/node": "22.10.5",
+    "eslint": "9.39.4",
+    "globals": "15.14.0",
+    "prettier": "3.4.2",
+    "prettier-plugin-tailwindcss": "0.6.9",
+    "rimraf": "6.0.1",
+    "turbo": "2.10.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.20.0"
+  }
+}
